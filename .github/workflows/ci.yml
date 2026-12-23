@@ -94,7 +94,12 @@ jobs:
           }
           Assert ((Get-ScheduledTask -TaskPath '\winctl\' -TaskName 'WinCtl-Night').Settings.StartWhenAvailable -eq $false) 'night task does not run late'
           foreach ($t in Get-ScheduledTask -TaskPath '\winctl\') {
-            Assert ($t.Principal.LogonType -eq 'S4U') "$($t.TaskName) runs whether the user is logged on or not ($($t.Principal.LogonType))"
+            if ($t.TaskName -like 'WinCtl-Launch-*') {
+              # Game launchers run in the logged-on user's desktop session on purpose (games need a desktop).
+              Assert ($t.Principal.LogonType -eq 'Interactive') "$($t.TaskName) runs in the logged-on session ($($t.Principal.LogonType))"
+            } else {
+              Assert ($t.Principal.LogonType -eq 'S4U') "$($t.TaskName) runs whether the user is logged on or not ($($t.Principal.LogonType))"
+            }
           }
           $boot = (Get-ScheduledTask -TaskPath '\winctl\' -TaskName 'WinCtl-RecoverLogon').Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskBootTrigger' }
           Assert $boot 'recovery also runs at boot (nobody logged in)'

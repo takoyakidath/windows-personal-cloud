@@ -381,7 +381,9 @@ Describe 'Invoke-WinctlNative' {
 
 Describe 'Auto sync' {
     It 'asks for a reinstall only when installer-side files change' {
-        Test-WinctlNeedsReinstall @('winctl/lib/Power.ps1', 'config/games.json', 'README.md') | Should -BeFalse
+        Test-WinctlNeedsReinstall @('winctl/lib/Power.ps1', 'README.md') | Should -BeFalse
+        # games.json "launch" becomes one scheduled task per game, which the installer registers.
+        Test-WinctlNeedsReinstall @('config/games.json') | Should -BeTrue
         Test-WinctlNeedsReinstall @('installer/steps/90-firewall.ps1') | Should -BeTrue
         Test-WinctlNeedsReinstall @('config/ssh/controller.pub') | Should -BeTrue
         Test-WinctlNeedsReinstall @('bootstrap.ps1') | Should -BeTrue
