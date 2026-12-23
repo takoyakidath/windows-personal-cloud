@@ -158,6 +158,14 @@ function Invoke-WinctlSleep {
 
 # 21:00 scheduled task entry point.
 function Invoke-WinctlNight {
+    # night_mode "none" means the PC stays on for the night, so nothing is stopped either:
+    # stopping WSL and Docker with no power action only cut off what runs there (claude-deck,
+    # the Cloudflare tunnel) until the next logon brought WSL back.
+    if ((Get-WinctlProp (Get-WinctlConfig system).power 'night_mode' 'hibernate') -eq 'none') {
+        Write-WinctlLog -Event 'night' -Message 'night_mode is none; nothing stopped.'
+        Add-WinctlHistory -Event 'night' -Detail 'skip: night_mode none'
+        return
+    }
     $games = @(Get-WinctlRunningGames)
     if ($games.Count -gt 0) {
         Write-WinctlLog -Event 'night' -Message ('Game running, staying on: ' + ($games -join ', '))
