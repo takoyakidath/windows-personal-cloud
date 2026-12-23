@@ -155,6 +155,7 @@ Describe 'Sleep safety' {
         Set-WinctlMode 'READY'
         Set-WinctlStateField -Name inhibit_sleep -Value $false | Out-Null
     }
+    AfterEach { Remove-Item -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -ErrorAction SilentlyContinue }
 
     It 'has no blockers on an idle PC' {
         @(Get-WinctlSleepBlockers -Night).Count | Should -Be 0
@@ -200,7 +201,7 @@ Describe 'Sleep safety' {
     }
 
     It 'night check stays on while a game runs' {
-        Mock Get-WinctlConfig -ParameterFilter { $Name -eq 'system' } { [pscustomobject]@{ power = [pscustomobject]@{ night_mode = 'sleep' }; backup = [pscustomobject]@{ enabled = $false } } }
+        Set-Content -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -Value '{"power":{"night_mode":"sleep"}}'
         Mock Get-WinctlRunningProcessNames { @('another-game') }
         Mock Invoke-WinctlSleep { $true }
         Invoke-WinctlNight
@@ -208,7 +209,7 @@ Describe 'Sleep safety' {
     }
 
     It 'night check stops nothing when night_mode is none' {
-        Mock Get-WinctlConfig -ParameterFilter { $Name -eq 'system' } { [pscustomobject]@{ power = [pscustomobject]@{ night_mode = 'none' }; backup = [pscustomobject]@{ enabled = $false } } }
+        Set-Content -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -Value '{"power":{"night_mode":"none"}}'
         Mock Invoke-WinctlSleep { $true }
         Invoke-WinctlNight
         Should -Invoke Invoke-WinctlSleep -Times 0
@@ -217,7 +218,7 @@ Describe 'Sleep safety' {
     }
 
     It 'night check sleeps when night_mode is set and nothing blocks' {
-        Mock Get-WinctlConfig -ParameterFilter { $Name -eq 'system' } { [pscustomobject]@{ power = [pscustomobject]@{ night_mode = 'sleep' }; backup = [pscustomobject]@{ enabled = $false } } }
+        Set-Content -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -Value '{"power":{"night_mode":"sleep"}}'
         Mock Invoke-WinctlSleep { $true }
         Invoke-WinctlNight
         Should -Invoke Invoke-WinctlSleep -Times 1
@@ -342,12 +343,13 @@ Describe 'Night backup' {
     AfterEach { Remove-Item -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -ErrorAction SilentlyContinue }
 
     It 'does not back up unless before_night_sleep is enabled' {
+        Set-Content -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -Value '{"power":{"night_mode":"sleep"}}'
         Invoke-WinctlNight
         Should -Invoke Invoke-WinctlBackup -Times 0
         Should -Invoke Invoke-WinctlSleep -Times 1
     }
     It 'backs up first when enabled, and still sleeps if the backup fails' {
-        Set-Content -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -Value '{"backup":{"enabled":true,"before_night_sleep":true}}'
+        Set-Content -LiteralPath (Join-Path $script:TempConfig 'system.local.json') -Value '{"power":{"night_mode":"sleep"},"backup":{"enabled":true,"before_night_sleep":true}}'
         Mock Invoke-WinctlBackup { throw 'drive missing' }
         Invoke-WinctlNight
         Should -Invoke Invoke-WinctlBackup -Times 1
