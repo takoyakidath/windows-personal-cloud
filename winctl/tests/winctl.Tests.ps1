@@ -200,10 +200,27 @@ Describe 'Sleep safety' {
     }
 
     It 'night check stays on while a game runs' {
+        Mock Get-WinctlConfig -ParameterFilter { $Name -eq 'system' } { [pscustomobject]@{ power = [pscustomobject]@{ night_mode = 'sleep' }; backup = [pscustomobject]@{ enabled = $false } } }
         Mock Get-WinctlRunningProcessNames { @('another-game') }
         Mock Invoke-WinctlSleep { $true }
         Invoke-WinctlNight
         Should -Invoke Invoke-WinctlSleep -Times 0
+    }
+
+    It 'night check stops nothing when night_mode is none' {
+        Mock Get-WinctlConfig -ParameterFilter { $Name -eq 'system' } { [pscustomobject]@{ power = [pscustomobject]@{ night_mode = 'none' }; backup = [pscustomobject]@{ enabled = $false } } }
+        Mock Invoke-WinctlSleep { $true }
+        Invoke-WinctlNight
+        Should -Invoke Invoke-WinctlSleep -Times 0
+        Should -Invoke Stop-WinctlWslAll -Times 0
+        (Get-WinctlState).mode | Should -Be 'READY'
+    }
+
+    It 'night check sleeps when night_mode is set and nothing blocks' {
+        Mock Get-WinctlConfig -ParameterFilter { $Name -eq 'system' } { [pscustomobject]@{ power = [pscustomobject]@{ night_mode = 'sleep' }; backup = [pscustomobject]@{ enabled = $false } } }
+        Mock Invoke-WinctlSleep { $true }
+        Invoke-WinctlNight
+        Should -Invoke Invoke-WinctlSleep -Times 1
     }
 }
 
